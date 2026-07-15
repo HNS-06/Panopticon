@@ -84,8 +84,7 @@ Panopticon/
 
 - **Python** ≥ 3.11
 - **Flutter** SDK ≥ 3.8 (with a connected device, emulator, or desktop target)
-- **Administrator / root privileges** on the host running the backend (required for raw ARP/ICMP operations)
-- Nmap and Scapy system dependencies (see backend install)
+- **Administrator / root privileges** on the host running the backend (required so the OS populates and exposes the ARP table for discovery)
 
 ---
 
@@ -103,9 +102,6 @@ python -m venv .venv
 
 # Install dependencies
 pip install -r requirements.txt
-
-# Note: on Linux you may also need:
-# sudo apt-get install nmap && sudo apt-get install libpcap-dev
 ```
 
 ### 2. Frontend (Console UI)
@@ -161,6 +157,11 @@ watch live telemetry, and review CVE advisories.
 { "action": "set_name",  "mac": "AA:BB:..", "name": "Living Room TV" }
 ```
 
+**Server → Client events** (real-time, JSON): `handshake`, `scan_state`
+(`running`/`idle`), `scan_progress` (`{phase, progress}` for live UI feedback),
+`topography` (discovered devices), `baseline_report` (drift analysis),
+`advisories` (per-device CVE references), `trust_update`, `name_update`, and `log`.
+
 ### REST
 
 | Method | Endpoint             | Purpose                                  |
@@ -169,6 +170,7 @@ watch live telemetry, and review CVE advisories.
 | POST   | `/api/devices/trust` | Update a device's trust status           |
 | POST   | `/api/devices/name`  | Rename a device                          |
 | GET    | `/api/scans`         | Scan history / summaries                 |
+| GET    | `/api/health`        | Liveness probe: status, device count, scan state |
 | GET    | `/api/ctf/notes`     | List CTF notes                           |
 | POST   | `/api/ctf/notes`     | Create a CTF note                        |
 

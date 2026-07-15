@@ -322,18 +322,58 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final ratio = total == 0 ? 100 : (trusted / total * 100).round();
     final secondaryColor = Theme.of(context).colorScheme.secondary;
 
+    final phaseLabel = {
+      'discovery': 'DISCOVERY SWEEP',
+      'fingerprint': 'FINGERPRINTING',
+      'baseline': 'BASELINE ANALYSIS',
+      'advisory': 'ADVISORY CORRELATION',
+      'init': 'INITIALIZING',
+      'complete': 'COMPLETE',
+    };
+
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFF080808),
         border: Border(bottom: BorderSide(color: primaryColor.withOpacity(0.3), width: 1.0)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+      child: Column(
         children: [
-          _buildGaugeItem("TRUST_INDEX", "$ratio%", ratio > 70 ? primaryColor : secondaryColor),
-          _buildGaugeItem("C2_LATENCY", "${state.latencyMs}ms", Colors.cyanAccent),
-          _buildGaugeItem("ACTIVE_ALERTS", "$unknown", unknown > 0 ? secondaryColor : primaryColor),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildGaugeItem("TRUST_INDEX", "$ratio%", ratio > 70 ? primaryColor : secondaryColor),
+              _buildGaugeItem("C2_LATENCY", "${state.latencyMs}ms", Colors.cyanAccent),
+              _buildGaugeItem("ACTIVE_ALERTS", "$unknown", unknown > 0 ? secondaryColor : primaryColor),
+            ],
+          ),
+          if (state.isScanRunning) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                SizedBox(
+                  width: 90,
+                  child: Text(
+                    phaseLabel[state.scanPhase] ?? 'SCANNING',
+                    style: const TextStyle(fontFamily: 'monospace', fontSize: 9, color: Colors.grey, letterSpacing: 1.0),
+                  ),
+                ),
+                Expanded(
+                  child: LinearProgressIndicator(
+                    value: state.scanProgress / 100.0,
+                    backgroundColor: Colors.grey.shade900,
+                    valueColor: AlwaysStoppedAnimation<Color>(primaryColor),
+                    minHeight: 6,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  "${state.scanProgress.toInt()}%",
+                  style: TextStyle(fontFamily: 'monospace', fontSize: 10, color: primaryColor, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -479,7 +519,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: Colors.grey),
                     )
                   else
-                    ...dev.cves.map((cve) => _buildCveCard(cve)).toList(),
+                    ...dev.cves.map((cve) => _buildCveCard(cve)),
                 ],
               ),
             ),

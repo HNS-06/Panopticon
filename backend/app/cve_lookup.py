@@ -49,6 +49,60 @@ COMMON_VULNS = {
             "severity": "High",
             "link": "https://nvd.nist.gov/vuln/detail/CVE-2020-12695"
         }
+    ],
+    "apple": [
+        {
+            "id": "CVE-2022-22620",
+            "summary": "WebKit memory corruption in Safari/iOS/macOS allowing arbitrary code execution; actively exploited in the wild.",
+            "severity": "Critical",
+            "link": "https://nvd.nist.gov/vuln/detail/CVE-2022-22620"
+        },
+        {
+            "id": "CVE-2023-32409",
+            "summary": "WebKit sandbox escape that could allow a remote attacker to bypass browser sandbox protections.",
+            "severity": "High",
+            "link": "https://nvd.nist.gov/vuln/detail/CVE-2023-32409"
+        },
+        {
+            "id": "CVE-2021-30858",
+            "summary": "WebKit use-after-free leading to arbitrary code execution when processing malicious web content.",
+            "severity": "High",
+            "link": "https://nvd.nist.gov/vuln/detail/CVE-2021-30858"
+        }
+    ],
+    "android": [
+        {
+            "id": "CVE-2023-20963",
+            "summary": "Android Framework privilege escalation vulnerability allowing a local app to escalate privileges without user interaction.",
+            "severity": "High",
+            "link": "https://nvd.nist.gov/vuln/detail/CVE-2023-20963"
+        },
+        {
+            "id": "CVE-2021-0928",
+            "summary": "Android kernel/components vulnerability enabling local privilege escalation on affected devices.",
+            "severity": "High",
+            "link": "https://nvd.nist.gov/vuln/detail/CVE-2021-0928"
+        }
+    ],
+    "windows": [
+        {
+            "id": "CVE-2020-0796",
+            "summary": "SMBGhost: 'Coronavirus' SMBv3 compression RCE vulnerability in Microsoft Server Message Block 3.1.1.",
+            "severity": "Critical",
+            "link": "https://nvd.nist.gov/vuln/detail/CVE-2020-0796"
+        },
+        {
+            "id": "CVE-2021-31166",
+            "summary": "Microsoft HTTP.sys remote code execution vulnerability in Windows 10 / Windows Server.",
+            "severity": "Critical",
+            "link": "https://nvd.nist.gov/vuln/detail/CVE-2021-31166"
+        },
+        {
+            "id": "CVE-2023-23397",
+            "summary": "Microsoft Outlook elevation of privilege vulnerability exploitable via a crafted email (no user interaction).",
+            "severity": "Critical",
+            "link": "https://nvd.nist.gov/vuln/detail/CVE-2023-23397"
+        }
     ]
 }
 

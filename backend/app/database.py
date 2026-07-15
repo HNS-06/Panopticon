@@ -57,28 +57,36 @@ def init_db():
     conn.commit()
     conn.close()
 
-def save_device(mac, ip, vendor=None, hostname=None, os_name=None, trust_status='unknown', name=None):
+def save_device(mac=None, ip=None, vendor=None, hostname=None, os_name=None, os=None,
+                 trust_status='unknown', name=None, last_seen=None, **kwargs):
+    """Persist a device. Accepts the canonical agent device dict (which uses the
+    keys 'os' and 'last_seen') as well as explicit kwargs, so callers may pass
+    ``save_device(**device_dict)`` directly without a key mismatch."""
     conn = get_db_connection()
     cursor = conn.cursor()
     now = datetime.now().isoformat()
-    
+
+    # Normalize the OS field regardless of which key the caller used
+    os_value = os_name or os
+    seen = last_seen or now
+
     # Check if device already exists to preserve trust_status if not explicitly updating it
     cursor.execute("SELECT trust_status, vendor, hostname, os, name FROM devices WHERE mac = ?", (mac,))
     existing = cursor.fetchone()
-    
+
     if existing:
         # Preserve trust_status if it's default 'unknown' but existing is set
         final_trust = existing['trust_status'] if trust_status == 'unknown' else trust_status
         final_vendor = vendor if vendor else existing['vendor']
         final_hostname = hostname if hostname else existing['hostname']
-        final_os = os_name if os_name else existing['os']
+        final_os = os_value if os_value else existing['os']
         final_name = name if name is not None else existing['name']
-        
+
         cursor.execute("""
         UPDATE devices
         SET ip = ?, vendor = ?, hostname = ?, os = ?, trust_status = ?, last_seen = ?, name = ?
         WHERE mac = ?
-        """, (ip, final_vendor, final_hostname, final_os, final_trust, now, final_name, mac))
+        """, (ip, final_vendor, final_hostname, final_os, final_trust, seen, final_name, mac))
     else:
         cursor.execute("""
         INSERT INTO devices (mac, ip, vendor, hostname, os, trust_status, last_seen, name)

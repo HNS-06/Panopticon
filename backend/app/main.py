@@ -15,7 +15,7 @@ from .database import (
     get_ctf_notes,
     add_ctf_note
 )
-from .agents import Orchestrator, scan_in_progress
+from .agents import Orchestrator, scan_in_progress, is_scan_active
 
 app = FastAPI(title="Panopticon C2 Core", description="Defensive Network Topography & Baseline Monitor")
 
@@ -110,11 +110,11 @@ async def websocket_endpoint(websocket: WebSocket):
             "agent_id": "orchestrator",
             "event_type": "handshake",
             "message": "Connected to Panopticon Core Daemon.",
-            "payload": {
-                "devices": current_devices,
-                "history": history,
-                "scan_active": scan_in_progress
-            }
+                "payload": {
+                    "devices": current_devices,
+                    "history": history,
+                    "scan_active": is_scan_active()
+                }
         }))
         
         # Listen for client commands (Kill Switch or Manual Scan triggers)
@@ -190,6 +190,17 @@ class CTFNoteSchema(BaseModel):
 @app.get("/api/devices")
 def api_devices():
     return get_all_devices()
+
+@app.get("/api/health")
+def api_health():
+    """Lightweight status probe used by the console for liveness/metrics."""
+    return {
+        "status": "online",
+        "service": "Panopticon C2 Core",
+        "scan_active": is_scan_active(),
+        "known_devices": len(get_all_devices()),
+        "scans_logged": len(get_scans()),
+    }
 
 @app.post("/api/devices/trust")
 def api_update_trust(payload: TrustUpdateSchema):

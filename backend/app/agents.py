@@ -15,6 +15,11 @@ scan_in_progress = False
 abort_scan = False
 simulation_mode = False
 
+
+def is_scan_active() -> bool:
+    """Returns the current scan state (safe accessor for the FastAPI layer)."""
+    return scan_in_progress
+
 class PanopticonAgent:
     def __init__(self, agent_id: str, orchestrator: "Orchestrator"):
         self.agent_id = agent_id
@@ -117,36 +122,45 @@ class DiscoveryAgent(PanopticonAgent):
         global abort_scan
         subnet = self.get_local_subnet()
         await self.log(f"Starting discovery sweep on subnet {subnet}...")
-        
+        await self.orchestrator.broadcast_event(
+            "orchestrator", "scan_progress", "Discovery phase started",
+            {"phase": "discovery", "progress": 0}
+        )
+
         # Extrapolate hosts in the /24 subnet (excluding network and broadcast addresses)
         subnet_prefix = ".".join(subnet.split(".")[:3])
         ips_to_scan = [f"{subnet_prefix}.{i}" for i in range(1, 255)]
-        
+
         # Concurrency throttle
         sem = asyncio.Semaphore(50)
         await self.log("Triggering active ping sweeps to update host mappings...")
-        
+
         tasks = [self.ping_ip(ip, sem) for ip in ips_to_scan]
-        
+
         # Run pings incrementally so we can abort early
         batch_size = 50
-        for i in range(0, len(tasks), batch_size):
+        total = len(tasks)
+        for i in range(0, total, batch_size):
             if abort_scan:
                 await self.log("Ping sweep aborted by user.")
                 return []
             await asyncio.gather(*tasks[i:i+batch_size])
-            await self.log(f"Ping sweep progress: {min(i + batch_size, len(tasks))}/{len(tasks)} hosts queried...")
-            
+            progress = min(i + batch_size, total) / total * 100
+            await self.orchestrator.broadcast_event(
+                "orchestrator", "scan_progress", f"Discovery sweep {progress:.0f}% complete",
+                {"phase": "discovery", "progress": round(progress)}
+            )
+
         if abort_scan:
             await self.log("Discovery aborted before completion.")
             return []
-            
+
         await self.log("Extracting local device profiles from network ARP tables...")
         discovered = await self.parse_arp_table()
-        
+
         # Keep only targets in the scanned subnet to filter external connections
         local_hosts = [d for d in discovered if d["ip"].startswith(subnet_prefix)]
-        
+
         await self.log(f"Found {len(local_hosts)} active devices on network.", "topography", local_hosts)
         return local_hosts
 
@@ -161,15 +175,22 @@ class FingerprintAgent(PanopticonAgent):
 
     async def fingerprint_devices(self, devices: List[Dict[str, str]]) -> List[Dict[str, Any]]:
         fingerprinted = []
+        total = len(devices)
         for idx, dev in enumerate(devices):
             global abort_scan
             if abort_scan:
                 break
-                
+
             ip = dev["ip"]
             mac = dev["mac"]
-            
+
             await self.log(f"Fingerprinting device {idx+1}/{len(devices)}: {ip} ({mac})")
+            if total:
+                progress = (idx + 1) / total * 100
+                await self.orchestrator.broadcast_event(
+                    "orchestrator", "scan_progress", f"Fingerprinting {progress:.0f}% complete",
+                    {"phase": "fingerprint", "progress": round(progress)}
+                )
             
             # Resolve vendor OUI
             vendor = await lookup_mac_vendor(mac)
@@ -224,6 +245,10 @@ class BaselineAgent(PanopticonAgent):
 
     async def calculate_drift(self, current_devices: List[Dict[str, Any]]) -> Dict[str, Any]:
         await self.log("Analyzing device status against network baseline database...")
+        await self.orchestrator.broadcast_event(
+            "orchestrator", "scan_progress", "Baseline analysis started",
+            {"phase": "baseline", "progress": 0}
+        )
         historical = get_all_devices()
         
         hist_dict = {d["mac"]: d for d in historical}
@@ -287,7 +312,12 @@ class BaselineAgent(PanopticonAgent):
         # Save scan summary log
         summary_str = f"Active devices: {len(current_devices)}, New: {len(new_devices)}, Offline: {len(offline_devices)}, Drift: {len(updated_devices)}"
         save_scan(summary_str)
-        
+
+        await self.orchestrator.broadcast_event(
+            "orchestrator", "scan_progress", "Baseline analysis complete",
+            {"phase": "baseline", "progress": 100}
+        )
+
         await self.log(f"Baseline comparison finished. {summary_str}", "baseline_report", drift_report)
         return drift_report
 
@@ -302,6 +332,10 @@ class AdvisoryAgent(PanopticonAgent):
 
     async def generate_advisories(self, current_devices: List[Dict[str, Any]]):
         await self.log("Correlating device vendors and services against known vulnerabilities...")
+        await self.orchestrator.broadcast_event(
+            "orchestrator", "scan_progress", "Advisory correlation started",
+            {"phase": "advisory", "progress": 0}
+        )
         
         advisories_count = 0
         for dev in current_devices:
@@ -320,6 +354,8 @@ class AdvisoryAgent(PanopticonAgent):
                 cve_list = await lookup_cves("android")
             elif "Raspberry" in vendor:
                 cve_list = await lookup_cves("dropbear") # Typical lightweight router/IoT SSH
+            elif "Microsoft" in vendor or "Windows" in device_os:
+                cve_list = await lookup_cves("windows")
             elif "Cisco" in vendor or "Netgear" in vendor or "TP-Link" in vendor:
                 cve_list = await lookup_cves("router")
                 
@@ -332,6 +368,10 @@ class AdvisoryAgent(PanopticonAgent):
                 )
                 
         await self.log(f"Vulnerability advisory processing finished. Surfaced {advisories_count} reference logs.")
+        await self.orchestrator.broadcast_event(
+            "orchestrator", "scan_progress", "Advisory correlation complete",
+            {"phase": "advisory", "progress": 100}
+        )
 
 
 class Orchestrator:

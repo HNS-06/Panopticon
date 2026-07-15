@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+panopticon.db
+.env

@@ -48,7 +48,6 @@ class PanopticonApp extends StatelessWidget {
           primary: primaryColor,
           secondary: secondaryColor,
           surface: cardColor,
-          background: bgColor,
           error: const Color(0xFFFF2E2E),
         ),
         textTheme: TextTheme(

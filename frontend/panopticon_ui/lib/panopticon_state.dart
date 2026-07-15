@@ -120,12 +120,16 @@ class PanopticonState extends ChangeNotifier {
   final List<String> _logs = [];
   List<CtfNote> _ctfNotes = [];
   bool _isScanRunning = false;
-  
+  double _scanProgress = 0.0;
+  String _scanPhase = "";
+
   List<Device> get devices => _devices;
   List<ScanHistory> get history => _history;
   List<String> get logs => _logs;
   List<CtfNote> get ctfNotes => _ctfNotes;
   bool get isScanRunning => _isScanRunning;
+  double get scanProgress => _scanProgress;
+  String get scanPhase => _scanPhase;
 
   // Theme settings (green, amber, blue)
   String _themeMode = 'green';
@@ -252,6 +256,21 @@ class PanopticonState extends ChangeNotifier {
       } 
       else if (eventType == 'scan_state' && payload != null) {
         _isScanRunning = (payload['status'] == 'running');
+        if (_isScanRunning) {
+          _scanProgress = 0.0;
+          _scanPhase = 'init';
+        } else {
+          _scanProgress = 100.0;
+          _scanPhase = 'complete';
+        }
+      }
+      else if (eventType == 'scan_progress' && payload != null) {
+        final phase = payload['phase'] ?? '';
+        final progress = payload['progress'];
+        _scanPhase = phase is String ? phase : _scanPhase;
+        if (progress is num) {
+          _scanProgress = progress.toDouble();
+        }
       }
       else if (eventType == 'topography' && payload != null) {
         final List<dynamic> list = payload;
